@@ -1,0 +1,606 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10151d">
+  <meta name="description" content="Connect to the SiSrv IRC community from your browser.">
+  <title>SiSrv — Community Chat</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #10151d;
+      --surface: #171e28;
+      --surface-raised: #1d2632;
+      --line: #2a3543;
+      --text: #edf2f7;
+      --muted: #9aa8b8;
+      --accent: #70d6b2;
+      --accent-strong: #3caf8b;
+      --danger: #ff8a8a;
+      --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    * { box-sizing: border-box; }
+    body {
+      min-width: 320px;
+      min-height: 100vh;
+      margin: 0;
+      background:
+        radial-gradient(ellipse at 82% 0%, #223d3a66, transparent 36rem),
+        radial-gradient(ellipse at 0% 40%, #26344955, transparent 32rem),
+        var(--bg);
+    }
+    button, input { font: inherit; }
+    button { cursor: pointer; }
+    button:focus-visible, input:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 3px;
+    }
+    .shell { width: min(1120px, calc(100% - 40px)); margin: 0 auto; }
+    .topbar {
+      height: 76px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid #ffffff12;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-mark {
+      display: grid;
+      width: 40px;
+      height: 40px;
+      place-items: center;
+      border: 1px solid #70d6b244;
+      border-radius: 13px;
+      background: #70d6b212;
+      color: var(--accent);
+    }
+    .brand-name { font-size: 15px; font-weight: 750; letter-spacing: -.02em; }
+    .brand-subtitle { margin-top: 2px; color: var(--muted); font-size: 12px; }
+    .network-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .network-label::before {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent);
+      content: "";
+      box-shadow: 0 0 12px #70d6b288;
+    }
+    main { padding: 66px 0 48px; }
+    .intro { max-width: 690px; margin: 0 auto 34px; text-align: center; }
+    .eyebrow {
+      margin: 0 0 14px;
+      color: var(--accent);
+      font-size: 11px;
+      font-weight: 750;
+      letter-spacing: .16em;
+      text-transform: uppercase;
+    }
+    h1 { margin: 0; font-size: clamp(32px, 5vw, 52px); letter-spacing: -.055em; line-height: 1.05; }
+    .intro-copy { max-width: 530px; margin: 16px auto 0; color: var(--muted); font-size: 15px; line-height: 1.7; }
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 280px;
+      gap: 16px;
+      align-items: stretch;
+    }
+    .card {
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: color-mix(in srgb, var(--surface) 94%, transparent);
+      box-shadow: 0 24px 70px #00000029;
+    }
+    .connect-card { padding: 30px; }
+    .card-heading { margin: 0; font-size: 19px; letter-spacing: -.025em; }
+    .card-copy { margin: 7px 0 24px; color: var(--muted); font-size: 13px; line-height: 1.6; }
+    .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+    .field { display: grid; gap: 7px; }
+    .field-wide { grid-column: 1 / -1; }
+    label { color: #c3ced9; font-size: 12px; font-weight: 650; }
+    input {
+      width: 100%;
+      min-width: 0;
+      height: 45px;
+      padding: 0 13px;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      background: #111720;
+      color: var(--text);
+      font-size: 13px;
+    }
+    input::placeholder { color: #697787; }
+    .hint { margin: 7px 0 0; color: #8190a0; font-size: 11px; line-height: 1.5; }
+    .primary, .secondary {
+      min-height: 43px;
+      padding: 0 17px;
+      border: 0;
+      border-radius: 9px;
+      font-size: 13px;
+      font-weight: 700;
+      transition: background .15s, transform .15s;
+    }
+    .primary { background: var(--accent); color: #10251e; }
+    .primary:hover { background: #8be5c5; transform: translateY(-1px); }
+    .primary:disabled { cursor: wait; opacity: .65; transform: none; }
+    .secondary { border: 1px solid var(--line); background: #ffffff08; color: var(--text); }
+    .secondary:hover { background: #ffffff12; }
+    .connect-row { display: flex; align-items: center; gap: 13px; margin-top: 21px; }
+    .status { min-height: 18px; color: var(--muted); font-size: 12px; }
+    .status.error { color: var(--danger); }
+    .status.online { color: var(--accent); }
+    .tips-card { padding: 25px 23px; }
+    .tips-title { margin: 2px 0 19px; font-size: 13px; font-weight: 750; }
+    .tip { display: grid; grid-template-columns: 27px 1fr; gap: 11px; margin: 0 0 19px; }
+    .tip-icon {
+      display: grid;
+      width: 27px;
+      height: 27px;
+      place-items: center;
+      border-radius: 8px;
+      background: #70d6b214;
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 750;
+    }
+    .tip strong { display: block; margin: 1px 0 4px; font-size: 12px; }
+    .tip p { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.55; }
+    .server-note {
+      margin-top: 8px;
+      padding: 12px;
+      border: 1px solid #ffffff0d;
+      border-radius: 10px;
+      background: #ffffff05;
+      color: #95a3b2;
+      font-size: 11px;
+      line-height: 1.55;
+    }
+    .server-note code { color: #c3d6d1; font-family: var(--mono); font-size: 10px; }
+    .chat-card { display: none; grid-column: 1 / -1; }
+    .chat-card.visible { display: block; }
+    .chat-top {
+      display: flex;
+      min-height: 65px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 18px;
+      border-bottom: 1px solid var(--line);
+      background: #ffffff04;
+    }
+    .channel-info { min-width: 0; }
+    .channel-name { font-size: 15px; font-weight: 750; }
+    .chat-state { margin-top: 3px; color: var(--muted); font-size: 11px; }
+    .chat-actions { display: flex; align-items: center; gap: 8px; }
+    .chat-actions button { min-height: 34px; padding: 0 11px; font-size: 11px; }
+    .disconnect { color: #ffc1c1; }
+    .chat-body { display: grid; grid-template-columns: minmax(0, 1fr) 205px; height: min(57vh, 500px); min-height: 300px; }
+    .messages {
+      overflow: auto;
+      padding: 17px 19px;
+      font-size: 13px;
+      line-height: 1.6;
+      overflow-wrap: anywhere;
+    }
+    .message { margin: 0 0 7px; }
+    .message.system { color: #91a1b1; }
+    .message.notice { color: #e8c77d; }
+    .message .time { margin-right: 7px; color: #718092; font: 10px var(--mono); }
+    .message .nick { color: #9fe2cb; font-weight: 700; }
+    .users {
+      overflow: auto;
+      padding: 15px 13px;
+      border-left: 1px solid var(--line);
+      background: #ffffff03;
+    }
+    .users-head { display: flex; justify-content: space-between; margin-bottom: 12px; color: var(--muted); font-size: 10px; font-weight: 750; letter-spacing: .1em; text-transform: uppercase; }
+    .user-count { color: var(--accent); }
+    .user { padding: 5px 4px; color: #cbd6e1; font-size: 12px; overflow-wrap: anywhere; }
+    .composer { display: flex; gap: 9px; padding: 12px; border-top: 1px solid var(--line); }
+    .composer input { flex: 1; }
+    .composer button { min-width: 76px; }
+    footer { padding: 19px 0 26px; color: #7f8d9c; text-align: center; font-size: 11px; }
+    footer a { color: #a9dbc9; text-decoration: none; }
+    footer a:hover { text-decoration: underline; }
+    @media (max-width: 760px) {
+      .shell { width: min(100% - 28px, 560px); }
+      .topbar { height: 66px; }
+      main { padding-top: 44px; }
+      .workspace { grid-template-columns: 1fr; }
+      .connect-card { padding: 24px 20px; }
+      .tips-card { padding: 20px; }
+      .tips-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+      .server-note { margin-top: 0; }
+      .chat-body { grid-template-columns: minmax(0, 1fr) 130px; }
+    }
+    @media (max-width: 480px) {
+      .network-label { font-size: 0; }
+      .network-label::before { width: 8px; height: 8px; }
+      .fields { grid-template-columns: 1fr; }
+      .field-wide { grid-column: auto; }
+      .connect-row { align-items: flex-start; flex-direction: column; }
+      .tips-grid { grid-template-columns: 1fr; }
+      .chat-top { align-items: flex-start; }
+      .chat-actions { flex-direction: column-reverse; align-items: flex-end; }
+      .chat-actions button { min-height: 31px; }
+      .chat-body { grid-template-columns: minmax(0, 1fr) 105px; height: 58vh; }
+      .messages { padding: 13px 11px; font-size: 12px; }
+      .users { padding: 13px 8px; }
+      .composer { padding: 9px; }
+    }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }
+  </style>
+</head>
+<body>
+  <header class="shell topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M8.5 11.5h.01M12 11.5h.01M15.5 11.5h.01" stroke-width="2.6"/></svg>
+      </div>
+      <div><div class="brand-name">SiSrv Community</div><div class="brand-subtitle">A place to connect and get support</div></div>
+    </div>
+    <div class="network-label">IRC community</div>
+  </header>
+
+  <main class="shell">
+    <div class="intro" id="intro">
+      <p class="eyebrow">SiSrv Hosting · Online community</p>
+      <h1>Good conversations<br>start here.</h1>
+      <p class="intro-copy">Join the SiSrv community channel to ask a question, share an idea, or simply say hello. No app installation needed.</p>
+    </div>
+
+    <div class="workspace">
+      <section class="card connect-card" id="connectPanel" aria-labelledby="connectTitle">
+        <h2 class="card-heading" id="connectTitle">Join the conversation</h2>
+        <p class="card-copy">Enter your connection details below. Your browser will connect securely to the IRC WebSocket listener.</p>
+        <form id="connectForm">
+          <div class="fields">
+            <div class="field field-wide">
+              <label for="server">WebSocket server</label>
+              <input id="server" name="server" type="url" inputmode="url" placeholder="wss://irc.example.com:8000/" required autocomplete="url" spellcheck="false">
+              <p class="hint">Use the WebSocket address provided by your IRC network administrator.</p>
+            </div>
+            <div class="field">
+              <label for="nickname">Nickname</label>
+              <input id="nickname" name="nickname" value="Guest" maxlength="24" autocomplete="nickname" required>
+            </div>
+            <div class="field">
+              <label for="channel">Channel</label>
+              <input id="channel" name="channel" value="#sisrv" maxlength="100" required>
+            </div>
+          </div>
+          <div class="connect-row">
+            <button class="primary" type="submit" id="connectButton">Connect to chat</button>
+            <div class="status" id="status" role="status" aria-live="polite">Ready when you are.</div>
+          </div>
+        </form>
+      </section>
+
+      <aside class="card tips-card" aria-label="Connection information">
+        <h2 class="tips-title">Before you connect</h2>
+        <div class="tips-grid">
+          <div class="tip">
+            <span class="tip-icon" aria-hidden="true">01</span>
+            <div><strong>Choose a nickname</strong><p>It’s how other people in the channel will see you.</p></div>
+          </div>
+          <div class="tip">
+            <span class="tip-icon" aria-hidden="true">02</span>
+            <div><strong>Use a secure address</strong><p>Prefer <code>wss://</code> so your connection is encrypted.</p></div>
+          </div>
+          <div class="tip">
+            <span class="tip-icon" aria-hidden="true">03</span>
+            <div><strong>Be kind and stay safe</strong><p>Never share passwords or other sensitive information in public chat.</p></div>
+          </div>
+        </div>
+        <div class="server-note">The IRC server must have a WebSocket listener enabled and reachable from your browser. Browser clients cannot connect directly to a regular IRC TCP port.</div>
+      </aside>
+
+      <section class="card chat-card" id="chatPanel" aria-label="IRC chat">
+        <div class="chat-top">
+          <div class="channel-info">
+            <div class="channel-name" id="channelTitle">#sisrv</div>
+            <div class="chat-state" id="chatState">Connecting…</div>
+          </div>
+          <div class="chat-actions">
+            <button class="secondary" id="backButton" type="button">Connection</button>
+            <button class="secondary disconnect" id="disconnectButton" type="button">Disconnect</button>
+          </div>
+        </div>
+        <div class="chat-body">
+          <div class="messages" id="messages" aria-live="polite" aria-label="Chat messages"></div>
+          <aside class="users" aria-label="Channel members">
+            <div class="users-head"><span>Members</span><span id="userCount" class="user-count">0</span></div>
+            <div id="userList"></div>
+          </aside>
+        </div>
+        <form class="composer" id="messageForm">
+          <input id="messageInput" maxlength="400" placeholder="Write a message…" autocomplete="off" aria-label="Message">
+          <button class="primary" type="submit">Send</button>
+        </form>
+      </section>
+    </div>
+  </main>
+
+  <footer class="shell">Powered by IRC · <a href="https://sisrv.net/">SiSrv Hosting</a></footer>
+
+  <script>
+    "use strict";
+    const $ = id => document.getElementById(id);
+    const form = $("connectForm");
+    const connectPanel = $("connectPanel");
+    const chatPanel = $("chatPanel");
+    const status = $("status");
+    const messages = $("messages");
+    const usersBox = $("userList");
+    const users = new Map();
+    let socket = null;
+    let nick = "";
+    let channel = "";
+    let buffer = "";
+    let registered = false;
+    let intentionalClose = false;
+
+    function setStatus(text, kind = "") {
+      status.textContent = text;
+      status.className = "status" + (kind ? " " + kind : "");
+      $("chatState").textContent = text;
+      $("chatState").className = "chat-state" + (kind === "online" ? " online" : "");
+    }
+    function write(text, kind = "") {
+      const row = document.createElement("div");
+      row.className = "message" + (kind ? " " + kind : "");
+      const time = document.createElement("span");
+      time.className = "time";
+      time.textContent = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      row.append(time, document.createTextNode(" " + text));
+      messages.appendChild(row);
+      messages.scrollTop = messages.scrollHeight;
+    }
+    function parseLine(line) {
+      let prefix = "";
+      if (line.startsWith(":")) {
+        const split = line.indexOf(" ");
+        if (split < 0) return null;
+        prefix = line.slice(1, split);
+        line = line.slice(split + 1);
+      }
+      const split = line.indexOf(" :");
+      let trailing = null;
+      if (split >= 0) {
+        trailing = line.slice(split + 2);
+        line = line.slice(0, split);
+      }
+      const parts = line.trim().split(/\s+/);
+      const command = (parts.shift() || "").toUpperCase();
+      if (!command) return null;
+      if (trailing !== null) parts.push(trailing);
+      return { prefix, command, params: parts };
+    }
+    function send(line) {
+      if (!socket || socket.readyState !== WebSocket.OPEN || /[\r\n\x00]/.test(line)) return false;
+      socket.send(line);
+      return true;
+    }
+    function nickFrom(prefix) { return prefix.split("!")[0].split("@")[0]; }
+    function renderUsers() {
+      usersBox.replaceChildren();
+      const sorted = [...users.values()].sort((a, b) => a.localeCompare(b));
+      $("userCount").textContent = String(sorted.length);
+      for (const name of sorted) {
+        const item = document.createElement("div");
+        item.className = "user";
+        item.textContent = name;
+        usersBox.appendChild(item);
+      }
+    }
+    function handleLine(line) {
+      const parsed = parseLine(line);
+      if (!parsed) return;
+      const { command, prefix, params } = parsed;
+      const sender = nickFrom(prefix);
+      const mine = sender.toLowerCase() === nick.toLowerCase();
+      if (command === "PING") {
+        send("PONG :" + (params.at(-1) || ""));
+        return;
+      }
+      if (command === "001") {
+        registered = true;
+        nick = params[0] || nick;
+        $("nickname").value = nick;
+        setStatus("Connected · joining " + channel, "online");
+        write("Connected to the IRC network.", "system");
+        send("JOIN " + channel);
+        return;
+      }
+      if (command === "433") {
+        nick += "_";
+        $("nickname").value = nick;
+        send("NICK " + nick);
+        write("That nickname is in use. Trying " + nick + ".", "notice");
+        return;
+      }
+      if (command === "JOIN" && (params[0] || "").toLowerCase() === channel.toLowerCase()) {
+        if (mine) {
+          users.clear();
+          users.set(nick.toLowerCase(), nick);
+          setStatus("Joined " + channel, "online");
+          send("NAMES " + channel);
+        } else users.set(sender.toLowerCase(), sender);
+        renderUsers();
+        write(sender + " joined " + channel, "system");
+        return;
+      }
+      if (command === "353") {
+        for (const raw of (params.at(-1) || "").split(/\s+/)) {
+          const name = raw.replace(/^[~&@%+]+/, "");
+          if (name) users.set(name.toLowerCase(), name);
+        }
+        renderUsers();
+        return;
+      }
+      if (command === "366") return;
+      if (command === "PRIVMSG") {
+        const target = params[0] || "";
+        const body = params[1] || "";
+        if (target.toLowerCase() === channel.toLowerCase()) {
+          const row = document.createElement("div");
+          row.className = "message";
+          const time = document.createElement("span");
+          time.className = "time";
+          time.textContent = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+          const name = document.createElement("span");
+          name.className = "nick";
+          name.textContent = sender;
+          row.append(time, document.createTextNode(" "), name, document.createTextNode(": " + body));
+          messages.appendChild(row);
+          messages.scrollTop = messages.scrollHeight;
+        }
+        return;
+      }
+      if (command === "NOTICE") {
+        write((sender || "Server") + ": " + (params.at(-1) || ""), "notice");
+        return;
+      }
+      if (command === "PART" || command === "QUIT") {
+        if (users.delete(sender.toLowerCase())) renderUsers();
+        write(sender + (command === "PART" ? " left the channel." : " disconnected."), "system");
+        return;
+      }
+      if (command === "NICK") {
+        const next = params[0] || "";
+        if (users.delete(sender.toLowerCase())) users.set(next.toLowerCase(), next);
+        if (mine) nick = next;
+        renderUsers();
+        write(sender + " is now known as " + next + ".", "system");
+        return;
+      }
+      if (/^(?:ERROR|4\d\d|5\d\d)$/.test(command)) {
+        write("Server: " + params.slice(1).join(" "), "notice");
+      }
+    }
+    function closeConnection() {
+      if (!socket) return;
+      intentionalClose = true;
+      if (socket.readyState === WebSocket.OPEN) send("QUIT :Leaving chat");
+      socket.close();
+    }
+    form.addEventListener("submit", event => {
+      event.preventDefault();
+      const url = $("server").value.trim();
+      nick = $("nickname").value.trim();
+      channel = $("channel").value.trim();
+      if (!/^wss?:\/\/[^/\s]+(?:\/[^\s]*)?$/.test(url)) {
+        setStatus("Enter a valid ws:// or wss:// WebSocket address.", "error");
+        $("server").focus();
+        return;
+      }
+      if (!/^[A-Za-z0-9_\-\[\]\\`^{}|]{1,24}$/.test(nick)) {
+        setStatus("Use a valid IRC nickname (1–24 letters, numbers, or symbols).", "error");
+        $("nickname").focus();
+        return;
+      }
+      if (!/^#[^\s,\x00\x07]{1,99}$/.test(channel)) {
+        setStatus("Enter a valid channel name beginning with #.", "error");
+        $("channel").focus();
+        return;
+      }
+      $("connectButton").disabled = true;
+      $("intro").hidden = true;
+      connectPanel.hidden = true;
+      document.querySelector(".tips-card").hidden = true;
+      chatPanel.classList.add("visible");
+      $("channelTitle").textContent = channel;
+      messages.replaceChildren();
+      users.clear();
+      renderUsers();
+      buffer = "";
+      intentionalClose = false;
+      setStatus("Connecting…");
+      write("Connecting to " + url, "system");
+      try {
+        socket = new WebSocket(url);
+        socket.binaryType = "arraybuffer";
+      } catch (error) {
+        setStatus("Could not start the WebSocket connection: " + error.message, "error");
+        connectPanel.hidden = false;
+        document.querySelector(".tips-card").hidden = false;
+        chatPanel.classList.remove("visible");
+        $("intro").hidden = false;
+        $("connectButton").disabled = false;
+        return;
+      }
+      const current = socket;
+      current.onopen = () => {
+        if (socket !== current) return;
+        setStatus("WebSocket connected · registering…");
+        send("NICK " + nick);
+        send("USER " + nick + " 0 * :SiSrv browser chat");
+      };
+      current.onmessage = event => {
+        if (socket !== current) return;
+        const chunk = typeof event.data === "string"
+          ? event.data
+          : new TextDecoder().decode(event.data);
+        buffer += chunk;
+        const lines = buffer.split(/\r\n|\n|\r/);
+        buffer = lines.pop() || "";
+        for (const line of lines) if (line) handleLine(line);
+      };
+      current.onerror = () => {
+        if (socket === current) setStatus("Connection failed. Check the WebSocket address and server listener.", "error");
+      };
+      current.onclose = event => {
+        if (socket !== current) return;
+        socket = null;
+        registered = false;
+        users.clear();
+        renderUsers();
+        setStatus(intentionalClose ? "Disconnected." : "Connection closed" + (event.code ? " · code " + event.code : "") + ".", "");
+        write(intentionalClose ? "You disconnected." : "The connection closed.", "system");
+        $("connectButton").disabled = false;
+      };
+    });
+    $("messageForm").addEventListener("submit", event => {
+      event.preventDefault();
+      const input = $("messageInput");
+      const text = input.value.trim().replace(/[\r\n\x00]/g, "");
+      if (!text || !registered) return;
+      if (send("PRIVMSG " + channel + " :" + text)) {
+        const row = document.createElement("div");
+        row.className = "message";
+        const time = document.createElement("span");
+        time.className = "time";
+        time.textContent = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+        const name = document.createElement("span");
+        name.className = "nick";
+        name.textContent = nick;
+        row.append(time, document.createTextNode(" "), name, document.createTextNode(": " + text));
+        messages.appendChild(row);
+        messages.scrollTop = messages.scrollHeight;
+        input.value = "";
+      }
+    });
+    $("disconnectButton").addEventListener("click", closeConnection);
+    $("backButton").addEventListener("click", () => {
+      if (socket) closeConnection();
+      chatPanel.classList.remove("visible");
+      connectPanel.hidden = false;
+      document.querySelector(".tips-card").hidden = false;
+      $("intro").hidden = false;
+      $("connectButton").disabled = !!socket;
+    });
+    $("messageInput").addEventListener("keydown", event => {
+      if (event.key === "Escape") $("messageInput").blur();
+    });
+  </script>
+</body>
+</html>
